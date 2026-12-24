@@ -135,7 +135,7 @@ h1,h2,h3,p{margin:0}
 .empty{grid-column:1/-1;place-self:center;color:var(--mute)}
 
 /* moving */
-.ghost{background:var(--bg);position:fixed!important;left:0;top:0;z-index:90;margin:0!important;pointer-events:none;box-shadow:0 20px 50px rgba(0,0,0,.8)!important;opacity:.96}
+.ghost{transition:none!important;background:var(--bg);position:fixed!important;left:0;top:0;z-index:90;margin:0!important;pointer-events:none;box-shadow:0 20px 50px rgba(0,0,0,.8)!important;opacity:.96}
 .ghost.col{background:var(--bg);border-radius:12px;padding-bottom:8px}.ghost.col::before,.ghost.col::after{display:none}
 .hole{border:1.5px dashed var(--hi)!important;background:#10151f!important}
 .hole>*{visibility:hidden}
@@ -179,6 +179,9 @@ dialog li{margin:3px 0}
 .toast button{text-decoration:underline;font-weight:700}
 @media(max-width:900px){.home{width:150px;margin:0 0 0 7px}.stem{margin:0 0 0 82px}.work{grid-template-columns:minmax(0,1fr)}.side{display:none}}
 @media(max-width:640px){.grip{top:auto;bottom:22px;margin:0}.bar{padding:8px 12px}.bar strong{width:100%}.seg button{padding:5px 10px}.btn{padding:6px 10px}.main{padding:16px 10px 90px}.blocks{padding:12px;gap:12px}.block,.block.half{grid-column:1/-1;flex-direction:column-reverse;justify-content:flex-end}.txt{align-self:stretch;padding:16px 20px}.art,.half .art{flex:none;border-left:0;border-bottom:1.5px solid var(--stroke);border-radius:3px 3px 0 0}.nav:nth-child(-n+4) .drop{left:0;right:auto}.ins{opacity:1}}
+/* touch: boxes on the map move by their handle, like the blocks, so the rest of the box scrolls and opens */
+.box .grip{display:none}
+@media(any-pointer:coarse){.box .grip{display:block;left:0;top:0;bottom:0;width:34px;height:auto;margin:0}.edit .cols .box{padding-left:36px;touch-action:auto!important}.tree{min-width:1260px}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
 </head>
@@ -360,17 +363,18 @@ const topbar=cur=>{const n=changes().length;return `<header class="bar"><strong>
  <div class="seg" role="group" aria-label="Mode"><button data-act="edit" aria-pressed="${mode==='edit'}">Edit</button><button data-act="view" aria-pressed="${mode==='view'}">Preview</button></div>
  <button class="btn" data-act="undo" ${undo.length?'':'disabled'}>Undo</button><button class="btn" data-act="redo" ${redo.length?'':'disabled'}>Redo</button>
  <button class="btn" data-act="share">${n?plural(n,'change'):'My changes'}</button><button class="btn dark" data-act="keep" ${n||dirty()?'':'disabled'}>${dirty()?'Save':tok?'Copy link':'Save'}</button></header>`};
-const box=(p,drag)=>`<div class="box open ${p.soon?'soon':''}" ${drag?`data-item="${p.id}" data-kind="page" data-drag`:''} data-open="${p.id}" role="link" tabindex="0"><b>${esc(p.title||'Untitled')}</b><small>${p.soon?'Coming soon':plural(p.blocks.length,'block')}${p.note?' · note':''}</small>${p.idea?`<small class="about">${esc(p.idea)}</small>`:''}<div class="strips">${p.blocks.map(()=>'<i></i>').join('')}</div>${mode==='edit'&&p.id!=='home'?dots('pagemenu',p.id,p.title):''}</div>`;
+const box=(p,drag)=>`<div class="box open ${p.soon?'soon':''}" ${drag?`data-item="${p.id}" data-kind="page" data-drag`:''} data-open="${p.id}" role="link" tabindex="0"><b>${esc(p.title||'Untitled')}</b><small>${p.soon?'Coming soon':plural(p.blocks.length,'block')}${p.note?' · note':''}</small>${p.idea?`<small class="about">${esc(p.idea)}</small>`:''}<div class="strips">${p.blocks.map(()=>'<i></i>').join('')}</div>${mode==='edit'&&p.id!=='home'?grip(p.title)+dots('pagemenu',p.id,p.title):''}</div>`;
+const grip=t=>`<button class="grip" data-grip aria-label="Drag ${esc(t)}" tabindex="-1">⠿</button>`;
 const dots=(act,id,t)=>`<button class="dots" data-act="${act}" data-id="${id}" aria-label="Options for ${esc(t)}" aria-haspopup="true">⋯</button>`;
-function mapView(){const ed=mode==='edit';return `<main class="map"><div class="intro"><h1>${plural(pages().length,'page')} in the website</h1><p>${ed?'Click a page to open it. Drag pages and menu titles to move them.':'Click a page to open it.'}</p></div>
+function mapView(){const ed=mode==='edit';return `<main class="map"><div class="intro"><h1>${plural(pages().length,'page')} in the website</h1><p>${ed?matchMedia('(any-pointer:coarse)').matches?'Tap a page to open it. Drag it by the dots on its left to move it.':'Click a page to open it. Drag pages and menu titles to move them.':'Click a page to open it.'}</p></div>
  <div class="tree"><div class="home">${box(S.home)}</div><div class="stem"></div><div class="row"><div class="cols" data-list="menu">${S.menu.map(m=>`<section class="col" data-item="${m.id}" data-kind="menu">
- ${m.page?box(m).replace('class="box open','data-drag class="box head open'):`<div class="box head colhead" data-drag><b>${esc(m.title||'Untitled')}</b><small>${plural(m.kids.length,'page')}</small>${ed?dots('pagemenu',m.id,m.title):''}</div>`}
+ ${m.page?box(m).replace('class="box open','data-drag class="box head open'):`<div class="box head colhead" data-drag><b>${esc(m.title||'Untitled')}</b><small>${plural(m.kids.length,'page')}</small>${ed?grip(m.title)+dots('pagemenu',m.id,m.title):''}</div>`}
  <div class="kids" data-list="page" data-owner="${m.id}">${m.kids.map(k=>box(k,true)).join('')}</div>${ed?`<button class="plus" data-act="addpage" data-id="${m.id}">+ Page</button>`:''}</section>`).join('')}</div>
  ${ed?'<div class="addcol"><button class="plus" data-act="addmenu">+ Menu title</button></div>':''}</div></div></main>`}
 const label=l=>l.label||(page(l.to)||{}).title;
 function block(b,i){const ed=mode==='edit',ls=b.links.map((l,j)=>({l,j})).filter(x=>!x.l.to||page(x.l.to));
  return `<article class="block ${b.half?'half':''} ${b.kind==='video'?'tall':''}" style="--i:${Math.min(i,8)}" data-item="${b.id}" data-kind="block" ${ed?'data-drag':''}>
- ${ed?`<button class="grip" data-grip aria-label="Drag ${esc(b.title)}" tabindex="-1">⠿</button>${dots('blockmenu',b.id,b.title)}`:''}
+ ${ed?grip(b.title)+dots('blockmenu',b.id,b.title):''}
  <div class="txt"><span class="num">${i+1}</span><h2 ${E(ed,'title',b.id,'Block title')}>${esc(b.title)}</h2><p class="idea" ${E(ed,'idea',b.id,'What goes here')}>${esc(b.idea)}</p>
  ${ls.length?`<div class="links">${ls.map(({l,j})=>`<span class="link"><button ${l.to?`data-open="${l.to}"`:`data-act="custom" data-id="${b.id}" data-j="${j}"`}>${esc(label(l))}</button>${ed?`<button class="x" data-act="unlink" data-id="${b.id}" data-j="${j}" aria-label="Remove button ${esc(label(l))}">×</button>`:''}</span>`).join('')}</div>`:''}
  ${note(b)}</div>${art(b.kind)}
@@ -414,9 +418,9 @@ function show(){noteOpen=null;const to=route(),was=shown;if(to===was&&app.firstC
 /* ---------- drag and drop (mouse, touch and pen) ---------- */
 let drag=null,wasDrag=false;
 app.addEventListener('pointerdown',e=>{wasDrag=false;if(mode!=='edit'||e.button||drag)return;
- const h=e.target.closest('[data-drag]');if(!h)return;const grip=e.target.closest('[data-grip]');
- if(!grip&&e.target.closest('button,[contenteditable]'))return;
- const item=h.closest('[data-item]');if(e.pointerType!=='mouse'&&item.dataset.kind==='block'&&!grip)return;
+ const h=e.target.closest('[data-drag]');if(!h)return;const held=e.target.closest('[data-grip]');
+ if(!held&&e.target.closest('button,[contenteditable]'))return;
+ const item=h.closest('[data-item]');if(e.pointerType!=='mouse'&&!held&&h.querySelector('[data-grip]').offsetParent)return;
  drag={item,kind:item.dataset.kind,id:item.dataset.item,x:e.clientX,y:e.clientY,on:false,pid:e.pointerId}});
 addEventListener('pointermove',e=>{if(!drag||e.pointerId!==drag.pid)return;const d=drag;
  if(!d.on){if(Math.hypot(e.clientX-d.x,e.clientY-d.y)<6)return;
@@ -427,7 +431,7 @@ addEventListener('pointermove',e=>{if(!drag||e.pointerId!==drag.pid)return;const
  d.cx=e.clientX;d.cy=e.clientY;d.ghost.style.transform=`translate(${d.cx-d.dx}px,${d.cy-d.dy}px) rotate(.6deg)`});
 function tick(){const d=drag;if(!d||!d.on)return;requestAnimationFrame(tick);if(d.cx==null)return;
  const edge=70,v=d.cy<edge+50?-10:d.cy>innerHeight-edge?10:0;if(v)scrollBy(0,v);
- const m=$('.map');if(m)m.scrollLeft+=d.cx<edge?-10:d.cx>innerWidth-edge?10:0;
+ const m=$('.map');if(m){const side=Math.min(edge,innerWidth*.12);m.scrollLeft+=d.cx<side&&d.cx<d.x-10?-8:d.cx>innerWidth-side&&d.cx>d.x+10?8:0}
  if(performance.now()>=d.lock)place(d)}
 function place(d){const el=document.elementFromPoint(d.cx,d.cy);if(!el)return;
  app.querySelectorAll('.target').forEach(x=>x.classList.remove('target'));d.to=null;
@@ -550,7 +554,7 @@ app.addEventListener('click',e=>{if(wasDrag){wasDrag=false;return}
   pagemenu:()=>pageMenu(a,id),blockmenu:()=>blockMenu(a,id),addblock:()=>addBlock(a,id),addpage:()=>addPage(id),addmenu:()=>addPage(null),custom:()=>{const l=blockAt(id).b.links[+a.dataset.j];toast(l.idea||'This button has no page yet.',true)},
   unlink:()=>commit(()=>blockAt(id).b.links.splice(+a.dataset.j,1),'Removed the button'),
   nav:()=>{const m=S.menu.find(x=>x.id===id);if(m.page)go(id);else{const on=a.parentElement.classList.contains('show');app.querySelectorAll('.nav.show').forEach(x=>x.classList.remove('show'));a.parentElement.classList.toggle('show',!on)}}}[a.dataset.act])();return}
- if(e.target.closest('[contenteditable=true]'))return;
+ if(e.target.closest('[contenteditable=true],[data-grip]'))return;
  const o=e.target.closest('[data-open]');if(o){if(o.dataset.open===shown)scrollTo({top:0,behavior:calm.matches?'auto':'smooth'});else go(o.dataset.open)}});
 document.addEventListener('pointerdown',e=>{if(pop&&!pop.contains(e.target)&&!e.target.closest('[aria-haspopup],[data-act=addblock]'))closePop();
  if(!e.target.closest('.nav'))app.querySelectorAll('.nav.show').forEach(x=>x.classList.remove('show'))},true);
