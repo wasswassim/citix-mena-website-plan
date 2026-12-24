@@ -9,7 +9,7 @@
 <style>
 :root{color-scheme:dark;--ink:#f4f4f4;--mute:#b6b6b6;--line:#3c3c3c;--soft:#1b1b1b;--bg:#0b0b0b;--panel:#151515;--navy:#182030;--stroke:#e6e6e6;--hi:#8fb0f5;--danger:#ff8f9f;--ease:cubic-bezier(.2,.8,.2,1)}
 *{box-sizing:border-box}
-html,body{margin:0;min-height:100%}body{overflow-x:clip}
+html,body{margin:0;min-height:100%}#app{overflow-x:clip}
 body{font:15px/1.5 Inter,"Segoe UI Variable Text","Segoe UI",system-ui,-apple-system,sans-serif;color:var(--ink);background:var(--bg);-webkit-font-smoothing:antialiased}
 button,select{font:inherit;color:inherit}
 button{cursor:pointer;background:none;border:0;padding:0}
@@ -325,7 +325,7 @@ const baseNodes=new Map([BASE.home,...BASE.menu.flatMap(m=>[m,...m.kids])].map(n
 const baseBlocks=new Map([...baseNodes.values()].flatMap(n=>n.blocks.map(b=>[b.id,b])));
 const pack=n=>same(n,baseNodes.get(n.id))?n.id:{...n,blocks:n.blocks.map(b=>same(b,baseBlocks.get(b.id))?b.id:b),kids:n.kids.map(pack)};
 function unpack(j){const seen=new Set(),str=(v,n)=>String(v==null?'':v).slice(0,n),id=v=>{if(!/^[\w-]{1,40}$/.test(v)||seen.has(v))throw Error('id');seen.add(v);return v};
- const B2=b=>{const o=typeof b==='string'?baseBlocks.get(b):b;return{id:id(o.id),title:str(o.title,200),idea:str(o.idea,2000),kind:KINDS[o.kind]?o.kind:'text',links:o.links.slice(0,40).map(l=>l.label?{to:str(l.to,40),label:str(l.label,100)}:{to:str(l.to,40)}),half:!!o.half,note:str(o.note,4000)}};
+ const B2=b=>{const o=typeof b==='string'?baseBlocks.get(b):b;return{id:id(o.id),title:str(o.title,200),idea:str(o.idea,2000),kind:Object.hasOwn(KINDS,o.kind)?o.kind:'text',links:o.links.slice(0,40).map(l=>l.label?{to:str(l.to,40),label:str(l.label,100)}:{to:str(l.to,40)}),half:!!o.half,note:str(o.note,4000)}};
  const N=(n,deep)=>{const o=typeof n==='string'?baseNodes.get(n):n;return{id:id(o.id),title:str(o.title,200),page:!!o.page,blocks:o.blocks.map(B2),soon:!!o.soon,note:str(o.note,4000),kids:deep?o.kids.map(k=>N(k)):[]}};
  return{home:N(j.h),menu:j.m.map(m=>N(m,true))}}
 const pipe=async(u,T)=>new Uint8Array(await new Response(new Blob([u]).stream().pipeThrough(T)).arrayBuffer());
@@ -337,8 +337,8 @@ async function decode(k){let u=Uint8Array.from(atob(k.slice(1).replace(/-/g,'+')
 const urlTok=()=>(location.hash.match(/[?&]s=([\w-]+)/)||[])[1]||'';
 const path=id=>(id?'#/page/'+id:'#/map')+(tok?'?s='+tok:'');
 async function open(){const u=urlTok();let mine=null;try{mine=JSON.parse(localStorage.getItem(KEY))}catch(e){}
- if(mine&&mine.state&&(!u||u===mine.tok)){S=mine.state;tok=mine.tok||'';kept=mine.kept;return}
- if(u)try{S=await decode(u);tok=u;kept=JSON.stringify(S)}catch(e){toast('This link is incomplete, so the original plan is shown.',true)}}
+ if(mine&&mine.state&&(!u||u===mine.tok)){S=mine.state;tok=mine.tok||'';kept=mine.kept;if(tok&&!u)history.replaceState(null,'',path(route()));return}
+ if(u)try{S=await decode(u);tok=u;kept=JSON.stringify(S)}catch(e){S=copy(BASE);tok='';kept=JSON.stringify(BASE);history.replaceState(null,'','#/map');toast('This link is incomplete, so the original plan is shown.',true)}}
 async function keep(){const had=tok;if(dirty()||!tok)tok=await encode(S);kept=JSON.stringify(S);save();history.replaceState(null,'',path(route()));render();
  const copied=await put(location.href);share(true,copied);if(had!==tok)shown=route()}
 async function put(text){try{await navigator.clipboard.writeText(text);return true}catch(e){const a=document.createElement('textarea'),d=$('#dlg');a.value=text;(d.open?d:document.body).append(a);a.select();let ok=false;try{ok=document.execCommand('copy')}catch(_){}a.remove();return ok}}
