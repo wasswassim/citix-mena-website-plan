@@ -52,6 +52,7 @@ h1,h2,h3,p{margin:0}
 .box.open:hover{background:var(--navy);transform:translateY(-1px)}
 .edit .box[data-drag],.edit .colhead[data-drag]{cursor:grab;touch-action:none}
 .box b{display:block;font-size:14px;line-height:1.3;padding-right:22px;overflow-wrap:anywhere}
+.box .about{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;overflow-wrap:anywhere;margin-top:3px}
 .box small{color:var(--mute);font-size:12px}
 .box.soon{border-style:dashed;border-color:#8a8a8a}
 .box.head{background:var(--navy)}
@@ -127,6 +128,7 @@ h1,h2,h3,p{margin:0}
 .ins:hover{background:var(--ink);border-color:var(--ink);color:var(--bg)}
 .note{margin-top:12px;border-left:3px solid var(--hi);padding:2px 0 2px 10px;font-size:14px}
 .note b{font-size:12px;color:var(--hi);display:block}
+.pageidea{max-width:1040px;margin:-8px auto 14px;color:var(--mute);overflow-wrap:anywhere}
 .pagenote{max-width:1040px;margin:0 auto 14px}
 .endadd{margin:0 18px 18px;width:calc(100% - 36px)}
 .foot{border-top:1px solid var(--line);padding:16px 20px;color:var(--mute);font-size:13px;display:flex;flex-wrap:wrap;gap:4px 18px}
@@ -157,6 +159,11 @@ h1,h2,h3,p{margin:0}
 .pop label{display:block;padding:6px 10px;color:var(--mute);font-size:12px}
 .pop select{display:block;width:100%;margin-top:3px;padding:6px;border:1px solid var(--line);border-radius:7px;background:var(--bg);color:var(--ink);font-size:14px}
 .pop hr{border:0;border-top:1px solid var(--line);margin:5px 0}
+.pop .other{margin-top:6px;border:1px dashed #8a8a8a}
+.ask label{display:block;margin-top:16px;font-weight:700}
+.ask input,.ask textarea{display:block;width:100%;margin-top:6px;padding:10px 12px;background:var(--bg);color:var(--ink);border:1px solid #8a8a8a;border-radius:8px;font:inherit;font-weight:400;resize:vertical}
+.ask p{color:var(--mute);margin-top:4px}
+.ask .acts{margin-top:18px}
 .kinds{display:grid;grid-template-columns:1fr 1fr}
 dialog{width:min(640px,calc(100vw - 32px));max-height:88vh;background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:26px;color:var(--ink);box-shadow:0 30px 90px #000}
 dialog::backdrop{background:rgba(0,0,0,.65)}
@@ -273,7 +280,7 @@ const make=()=>{seq=0;return{
    B('Contact form','A short form that asks whether the visitor is an advertiser, a landowner or a future partner','form'),
    B('Phone, email and address','How to reach the team directly','text')])]
 }};
-const KINDS={text:'Text',video:'Video',photos:'Photos',cards:'Cards',map:'Map',numbers:'Numbers',steps:'Steps',list:'List',logos:'Logos',team:'Team',compare:'Comparison',screen:'Smartboard',size:'Size',formats:'Ad formats',building:'Building screen',phone:'Phone',form:'Form',contact:'Contact'};
+const KINDS={text:'Text',video:'Video',photos:'Photos',cards:'Cards',map:'Map',numbers:'Numbers',steps:'Steps',list:'List',logos:'Logos',team:'Team',compare:'Comparison',screen:'Smartboard',size:'Size',formats:'Ad formats',building:'Building screen',phone:'Phone',form:'Form',contact:'Contact',other:'Other'};
 
 /* ---------- simple drawings ---------- */
 const r=(x,y,w,h,c='s',rx=4)=>`<rect class="${c}" x="${x}" y="${y}" width="${w}" height="${h}" rx="${rx}"/>`;
@@ -297,7 +304,8 @@ const ART={
  building:()=>ln('M100 6L40 20V84M100 6L160 20V84M100 6V84M30 84H170')+ln('M94 17L50 27V58L94 54Z','r')+ln('M106 17L150 27V58L106 54Z','f'),
  phone:()=>r(78,3,44,84,'b',8)+r(86,16,28,40,'r',3)+ln('M95 76h10')+ln('M136 30c8 8 8 22 0 30M146 22c14 14 14 32 0 46'),
  form:()=>r(30,8,140,16,'b')+r(30,32,140,16,'b')+r(30,56,140,16,'b')+r(30,78,46,10,'r',5),
- contact:()=>ln('M50 24H150M66 38H134')+r(74,54,52,20,'r',10)
+ contact:()=>ln('M50 24H150M66 38H134')+r(74,54,52,20,'r',10),
+ other:()=>'<rect class="s" x="30" y="8" width="140" height="74" rx="4" stroke-dasharray="5 5"/>'+ln('M88 57l3-11 19-19 8 8-19 19zM106 31l8 8','s rs')
 };
 const art=k=>`<figure class="art" aria-hidden="true"><svg viewBox="0 0 200 90">${(ART[k]||ART.text)()}</svg></figure>`;
 
@@ -325,8 +333,8 @@ const baseNodes=new Map([BASE.home,...BASE.menu.flatMap(m=>[m,...m.kids])].map(n
 const baseBlocks=new Map([...baseNodes.values()].flatMap(n=>n.blocks.map(b=>[b.id,b])));
 const pack=n=>same(n,baseNodes.get(n.id))?n.id:{...n,blocks:n.blocks.map(b=>same(b,baseBlocks.get(b.id))?b.id:b),kids:n.kids.map(pack)};
 function unpack(j){const seen=new Set(),str=(v,n)=>String(v==null?'':v).slice(0,n),id=v=>{if(!/^[\w-]{1,40}$/.test(v)||seen.has(v))throw Error('id');seen.add(v);return v};
- const B2=b=>{const o=typeof b==='string'?baseBlocks.get(b):b;return{id:id(o.id),title:str(o.title,200),idea:str(o.idea,2000),kind:Object.hasOwn(KINDS,o.kind)?o.kind:'text',links:o.links.slice(0,40).map(l=>l.label?{to:str(l.to,40),label:str(l.label,100)}:{to:str(l.to,40)}),half:!!o.half,note:str(o.note,4000)}};
- const N=(n,deep)=>{const o=typeof n==='string'?baseNodes.get(n):n;return{id:id(o.id),title:str(o.title,200),page:!!o.page,blocks:o.blocks.map(B2),soon:!!o.soon,note:str(o.note,4000),kids:deep?o.kids.map(k=>N(k)):[]}};
+ const B2=b=>{const o=typeof b==='string'?baseBlocks.get(b):b;return{id:id(o.id),title:str(o.title,200),idea:str(o.idea,2000),kind:Object.hasOwn(KINDS,o.kind)?o.kind:'text',links:o.links.slice(0,40).map(l=>l.label?{to:str(l.to,40),label:str(l.label,100),...('idea'in l?{idea:str(l.idea,2000)}:{})}:{to:str(l.to,40)}),half:!!o.half,note:str(o.note,4000)}};
+ const N=(n,deep)=>{const o=typeof n==='string'?baseNodes.get(n):n;return{id:id(o.id),title:str(o.title,200),page:!!o.page,blocks:o.blocks.map(B2),soon:!!o.soon,note:str(o.note,4000),kids:deep?o.kids.map(k=>N(k)):[],...('idea'in o?{idea:str(o.idea,2000)}:{})}};
  return{home:N(j.h),menu:j.m.map(m=>N(m,true))}}
 const pipe=async(u,T)=>new Uint8Array(await new Response(new Blob([u]).stream().pipeThrough(T)).arrayBuffer());
 async function encode(s){let u=new TextEncoder().encode(JSON.stringify({h:pack(s.home),m:s.menu.map(pack)})),v='0';
@@ -352,7 +360,7 @@ const topbar=cur=>{const n=changes().length;return `<header class="bar"><strong>
  <div class="seg" role="group" aria-label="Mode"><button data-act="edit" aria-pressed="${mode==='edit'}">Edit</button><button data-act="view" aria-pressed="${mode==='view'}">Preview</button></div>
  <button class="btn" data-act="undo" ${undo.length?'':'disabled'}>Undo</button><button class="btn" data-act="redo" ${redo.length?'':'disabled'}>Redo</button>
  <button class="btn" data-act="share">${n?plural(n,'change'):'My changes'}</button><button class="btn dark" data-act="keep" ${n||dirty()?'':'disabled'}>${dirty()?'Save':tok?'Copy link':'Save'}</button></header>`};
-const box=(p,drag)=>`<div class="box open ${p.soon?'soon':''}" ${drag?`data-item="${p.id}" data-kind="page" data-drag`:''} data-open="${p.id}" role="link" tabindex="0"><b>${esc(p.title||'Untitled')}</b><small>${p.soon?'Coming soon':plural(p.blocks.length,'block')}${p.note?' · note':''}</small><div class="strips">${p.blocks.map(()=>'<i></i>').join('')}</div>${mode==='edit'&&p.id!=='home'?dots('pagemenu',p.id,p.title):''}</div>`;
+const box=(p,drag)=>`<div class="box open ${p.soon?'soon':''}" ${drag?`data-item="${p.id}" data-kind="page" data-drag`:''} data-open="${p.id}" role="link" tabindex="0"><b>${esc(p.title||'Untitled')}</b><small>${p.soon?'Coming soon':plural(p.blocks.length,'block')}${p.note?' · note':''}</small>${p.idea?`<small class="about">${esc(p.idea)}</small>`:''}<div class="strips">${p.blocks.map(()=>'<i></i>').join('')}</div>${mode==='edit'&&p.id!=='home'?dots('pagemenu',p.id,p.title):''}</div>`;
 const dots=(act,id,t)=>`<button class="dots" data-act="${act}" data-id="${id}" aria-label="Options for ${esc(t)}" aria-haspopup="true">⋯</button>`;
 function mapView(){const ed=mode==='edit';return `<main class="map"><div class="intro"><h1>${plural(pages().length,'page')} in the website</h1><p>${ed?'Click a page to open it. Drag pages and menu titles to move them.':'Click a page to open it.'}</p></div>
  <div class="tree"><div class="home">${box(S.home)}</div><div class="stem"></div><div class="row"><div class="cols" data-list="menu">${S.menu.map(m=>`<section class="col" data-item="${m.id}" data-kind="menu">
@@ -360,11 +368,11 @@ function mapView(){const ed=mode==='edit';return `<main class="map"><div class="
  <div class="kids" data-list="page" data-owner="${m.id}">${m.kids.map(k=>box(k,true)).join('')}</div>${ed?`<button class="plus" data-act="addpage" data-id="${m.id}">+ Page</button>`:''}</section>`).join('')}</div>
  ${ed?'<div class="addcol"><button class="plus" data-act="addmenu">+ Menu title</button></div>':''}</div></div></main>`}
 const label=l=>l.label||(page(l.to)||{}).title;
-function block(b,i){const ed=mode==='edit',ls=b.links.map((l,j)=>({l,j})).filter(x=>page(x.l.to));
+function block(b,i){const ed=mode==='edit',ls=b.links.map((l,j)=>({l,j})).filter(x=>!x.l.to||page(x.l.to));
  return `<article class="block ${b.half?'half':''} ${b.kind==='video'?'tall':''}" style="--i:${Math.min(i,8)}" data-item="${b.id}" data-kind="block" ${ed?'data-drag':''}>
  ${ed?`<button class="grip" data-grip aria-label="Drag ${esc(b.title)}" tabindex="-1">⠿</button>${dots('blockmenu',b.id,b.title)}`:''}
  <div class="txt"><span class="num">${i+1}</span><h2 ${E(ed,'title',b.id,'Block title')}>${esc(b.title)}</h2><p class="idea" ${E(ed,'idea',b.id,'What goes here')}>${esc(b.idea)}</p>
- ${ls.length?`<div class="links">${ls.map(({l,j})=>`<span class="link"><button data-open="${l.to}">${esc(label(l))}</button>${ed?`<button class="x" data-act="unlink" data-id="${b.id}" data-j="${j}" aria-label="Remove button ${esc(label(l))}">×</button>`:''}</span>`).join('')}</div>`:''}
+ ${ls.length?`<div class="links">${ls.map(({l,j})=>`<span class="link"><button ${l.to?`data-open="${l.to}"`:`data-act="custom" data-id="${b.id}" data-j="${j}"`}>${esc(label(l))}</button>${ed?`<button class="x" data-act="unlink" data-id="${b.id}" data-j="${j}" aria-label="Remove button ${esc(label(l))}">×</button>`:''}</span>`).join('')}</div>`:''}
  ${note(b)}</div>${art(b.kind)}
  ${ed?`<button class="ins" data-act="addblock" data-id="${b.id}" aria-label="Add a block after ${esc(b.title)}">+</button>`:''}</article>`}
 const note=x=>x.note||x.id===noteOpen?`<div class="note"><b>Note</b><div ${E(mode==='edit','note',x.id,'Write a note')}>${esc(x.note)}</div></div>`:'';
@@ -374,6 +382,7 @@ function pageView(id){const p=page(id),ed=mode==='edit';
  const li=(q,k)=>`<button data-open="${q.id}" data-droppage="${q.id}" class="${k?'kid':''}" ${q.id===id?'aria-current="page"':''}>${esc(q.title||'Untitled')}</button>`;
  return `<div class="work ${ed?'':'solo'}">${ed?`<nav class="side" aria-label="Pages"><p>Drop a block on a page to move it there.</p>${li(S.home)}${S.menu.map(m=>(m.page?li(m):`<span>${esc(m.title)}</span>`)+m.kids.map(k=>li(k,1)).join('')).join('')}</nav>`:''}
  <main class="main"><div class="pagehead"><h1 ${E(ed&&id!=='home','title',id,'Page title')}>${esc(p.title)}</h1>${p.soon?'<span class="tag">Coming soon</span>':''}${ed?dots('pagemenu',id,p.title):''}</div>
+ ${'idea'in p&&(ed||p.idea)?`<p class="pageidea" ${E(ed,'idea',id,'What this page is for')}>${esc(p.idea)}</p>`:''}
  ${p.note||noteOpen===id?`<div class="pagenote">${note(p)}</div>`:''}
  <div class="frame"><div class="site"><button class="logo" data-open="home">CITIX MENA</button>${siteNav(id)}</div>
  <div class="blocks" data-list="block" data-owner="${id}">${p.blocks.map(block).join('')||'<p class="empty">This page has no blocks yet.</p>'}</div>
@@ -472,12 +481,24 @@ function blockMenu(btn,id){const{p,i,b}=blockAt(id);
   [b.half?'Make full width':'Make half width',()=>commit(()=>b.half=!b.half)],['Add a note',()=>writeNote(id)],
   ['Duplicate',()=>commit(()=>p.blocks.splice(i+1,0,{...copy(b),id:uid('b')}))],
   {select:'Move to page',options:pages().filter(x=>x.p!==p).map(x=>[x.p.id,x.p.title]),run:v=>commit(()=>{p.blocks.splice(i,1);page(v).blocks.push(b)},`Moved “${b.title}” to ${page(v).title}`)},
-  {select:'Add a button to',options:pages().filter(x=>x.p!==p&&!b.links.some(l=>l.to===x.p.id)).map(x=>[x.p.id,x.p.title]),run:v=>commit(()=>b.links.push({to:v}))},
+  {select:'Add a button to',options:pages().filter(x=>x.p!==p&&!b.links.some(l=>l.to===x.p.id)).map(x=>[x.p.id,x.p.title]).concat([['+','Other…']]),run:v=>v==='+'?addButton(b):commit(()=>b.links.push({to:v}))},
   {select:'Drawing',value:b.kind,options:Object.entries(KINDS),run:v=>commit(()=>b.kind=v)},
   '-',['Remove',()=>commit(()=>p.blocks.splice(i,1),`Removed “${b.title}”`),'danger']])}
-function addBlock(btn,after){const p=page(shown);openPop(btn,[{grid:Object.entries(KINDS).map(([k,t])=>[t,()=>{const b={id:uid('b'),title:t,idea:'',kind:k,links:[],half:false,note:''};
- commit(()=>p.blocks.splice(after?p.blocks.findIndex(x=>x.id===after)+1:p.blocks.length,0,b));const h=app.querySelector(`[data-item="${b.id}"] h2`);h.scrollIntoView({block:'center',behavior:calm.matches?'auto':'smooth'});h.focus({preventScroll:true});getSelection().selectAllChildren(h)}])}])}
-function addPage(m){const p={id:uid('p'),title:m?'New page':'New title',page:true,blocks:[],soon:false,note:'',kids:[]};commit(()=>(m?S.menu.find(x=>x.id===m).kids:S.menu).push(p));rename(p.id)}
+/* the form behind every "Other": a name and a short description */
+function ask(o,run){closePop();const d=$('#dlg');
+ d.innerHTML=`<form class="ask"><h2 id="dlgt">${o.title}</h2><p>${o.hint}</p><label>${o.name}<input name="t" maxlength="${o.max||200}" required autocomplete="off" placeholder="${o.eg}"></label><label>${o.about}<textarea name="i" rows="3" maxlength="2000" placeholder="${o.egAbout}"></textarea></label><div class="acts"><button class="btn dark">Add</button><button type="button" class="btn" data-d="close">Cancel</button></div></form>`;
+ const f=d.firstChild;f.t.oninput=()=>f.t.setCustomValidity('');
+ f.onsubmit=e=>{e.preventDefault();const c=x=>x.value.replace(/\s+/g,' ').trim(),t=c(f.t);if(!t){f.t.setCustomValidity('Type a name first');f.t.reportValidity();return}d.close();run(t,c(f.i))};
+ d.showModal();f.t.focus()}
+function addBlock(btn,after){const p=page(shown);
+ const put=(kind,title,idea)=>{const b={id:uid('b'),title,idea,kind,links:[],half:false,note:''};
+  commit(()=>p.blocks.splice(after?p.blocks.findIndex(x=>x.id===after)+1:p.blocks.length,0,b));const h=app.querySelector(`[data-item="${b.id}"] h2`);h.scrollIntoView({block:'center',behavior:calm.matches?'auto':'smooth'});return h};
+ openPop(btn,[{grid:Object.entries(KINDS).filter(([k])=>k!=='other').map(([k,t])=>[t,()=>{const h=put(k,t,'');h.focus({preventScroll:true});getSelection().selectAllChildren(h)}])},
+  ['Other: describe your own…',()=>ask({title:'Your own block',hint:'Add any block or section you have in mind.',name:'Name of the block',eg:'For example: Awards',about:'Brief description',egAbout:'What it shows, and why'},(t,i)=>put('other',t,i)),'other']])}
+function addPage(m){const at=m&&S.menu.find(x=>x.id===m);
+ ask({title:m?'New page':'New menu title',hint:m?`It is added under ${esc(at.title||'Untitled')}. You can drag it elsewhere.`:'It is added to the main menu. You can drag it, or put pages under it.',name:m?'Name of the page':'Menu title',eg:m?'For example: Case studies':'For example: Careers',about:'Brief description',egAbout:'What the visitor finds there'},
+  (title,idea)=>{const p={id:uid('p'),title,page:true,blocks:[],soon:false,note:'',kids:[],idea};commit(()=>(m?S.menu.find(x=>x.id===m).kids:S.menu).push(p),`Added “${title}”`)})}
+const addButton=b=>ask({title:'Your own button',hint:`It is added to the block “${esc(b.title)}”.`,name:'Text on the button',max:100,eg:'For example: Download the brochure',about:'What happens when it is clicked',egAbout:'Where it leads, or what it opens'},(label,idea)=>commit(()=>b.links.push({to:'',label,idea})));
 
 /* ---------- list of changes against the brief ---------- */
 function changes(){const out=[],A=pages(BASE),N=pages(),a=new Map(A.map(x=>[x.p.id,x])),n=new Map(N.map(x=>[x.p.id,x]));
@@ -487,7 +508,7 @@ function changes(){const out=[],A=pages(BASE),N=pages(),a=new Map(A.map(x=>[x.p.
  BASE.menu.forEach(m=>{const w=S.menu.find(x=>x.id===m.id);if(!m.page){if(!w)out.push(`Removed the menu title ${nm(m)}`);else if(w.title!==m.title)out.push(`Renamed the menu title ${nm(m)} to ${nm(w)}`)}});
  if(moved(ids(BASE.menu),ids(S.menu)))out.push('New menu order: '+order(S.menu));
  A.forEach(x=>{if(!n.has(x.p.id))out.push(`Removed the page ${nm(x.p)}`)});
- N.forEach(x=>{const o=a.get(x.p.id);if(!o){out.push(`Added the page ${nm(x.p)} in ${upName(x.up,S)}`+(x.p.blocks.length?', with: '+order(x.p.blocks):''));if(x.p.soon)out.push(`${nm(x.p)} is coming soon`);if(x.p.note)out.push(`Note on the page ${nm(x.p)}: ${x.p.note}`);return}
+ N.forEach(x=>{const o=a.get(x.p.id);if(!o){out.push(`Added the page ${nm(x.p)} in ${upName(x.up,S)}`+(x.p.idea?` (${x.p.idea})`:'')+(x.p.blocks.length?', with: '+order(x.p.blocks):''));if(x.p.soon)out.push(`${nm(x.p)} is coming soon`);if(x.p.note)out.push(`Note on the page ${nm(x.p)}: ${x.p.note}`);return}
   if(o.p.title!==x.p.title)out.push(`Renamed the page ${nm(o.p)} to ${nm(x.p)}`);
   if(o.up!==x.up)out.push(`Moved the page ${nm(x.p)} to ${upName(x.up,S)}`);
   if(o.p.soon!==x.p.soon)out.push(`${nm(x.p)} is now ${x.p.soon?'coming soon':'active'}`);
@@ -497,15 +518,16 @@ function changes(){const out=[],A=pages(BASE),N=pages(),a=new Map(A.map(x=>[x.p.
  A.forEach(x=>{if(n.has(x.p.id))x.p.blocks.forEach(b=>{if(!nb.has(b.id))out.push(`${x.p.title}: removed the block ${nm(b)}`)})});
  N.forEach(({p})=>{const pre=(p.title||'Untitled')+': ',old=a.get(p.id);
   p.blocks.forEach(b=>{const o=ob.get(b.id);
-   if(!o){if(old)out.push(pre+`added the block ${nm(b)}`+(b.idea?` (${b.idea})`:''))}
+   if(!o){if(old)out.push(pre+`added the block ${nm(b)}`+(b.idea?` (${b.idea})`:''));else if(b.idea)out.push(pre+`${nm(b)} shows: ${b.idea}`)}
    else{if(o.p.id!==p.id)out.push(pre+`received the block ${nm(b)} from ${nm(o.p)}`);
     if(o.b.title!==b.title)out.push(pre+`renamed the block ${nm(o.b)} to ${nm(b)}`);
     if(o.b.idea!==b.idea)out.push(pre+`new idea for ${nm(b)}: ${b.idea||'(empty)'}`);
     if(o.b.half!==b.half)out.push(pre+`${nm(b)} is now ${b.half?'half':'full'} width`);
     if(o.b.kind!==b.kind)out.push(pre+`${nm(b)} now shows: ${KINDS[b.kind]}`);
-    const L=l=>l.map(y=>y.to);const add=L(b.links).filter(t=>!L(o.b.links).includes(t)&&page(t)),del=L(o.b.links).filter(t=>!L(b.links).includes(t));
+    const L=l=>l.map(y=>y.to).filter(Boolean);const add=L(b.links).filter(t=>!L(o.b.links).includes(t)&&page(t)),del=L(o.b.links).filter(t=>!L(b.links).includes(t));
     if(add.length)out.push(pre+`${nm(b)} has a new button to ${add.map(t=>nm(page(t))).join(', ')}`);
     if(del.length)out.push(pre+`${nm(b)} no longer has a button to ${del.map(t=>nm(page(t,BASE))).join(', ')}`)}
+   b.links.forEach(l=>{if(!l.to)out.push(pre+`${nm(b)} has a new button “${l.label}”`+(l.idea?` (${l.idea})`:''))});
    if(b.note)out.push(pre+`note on ${nm(b)}: ${b.note}`)});
   if(old&&moved(ids(old.p.blocks),ids(p.blocks)))out.push(pre+'new block order: '+order(p.blocks))});
  return out}
@@ -514,7 +536,7 @@ function share(saved,copied){const c=changes(),d=$('#dlg');
  d.innerHTML=saved?`<h2 id="dlgt">Saved</h2><p>${copied?'The link is copied. ':'Copy this link. '}Whoever opens it sees this version, with every change in it. Send it back to share your version.</p><input class="url" readonly aria-label="Link to this version" value="${esc(location.href)}"><h3>${plural(c.length,'change')} in this version</h3>${list}<div class="acts"><button class="btn dark" data-d="link">${copied?'Copied':'Copy link'}</button><button class="btn" data-d="copy">Copy the list</button><button class="btn" data-d="close">Close</button></div>`
  :`<h2 id="dlgt">${c.length?plural(c.length,'change')+' to the plan':'No changes yet'}</h2><p>${c.length?(dirty()?'Not saved yet. Save to get a link with these changes in it.':'Saved.'):'Move, add, rename or remove something, and it is listed here.'}</p>${list}<div class="acts">${c.length||dirty()?`<button class="btn dark" data-d="keep">${dirty()?'Save':'Copy link'}</button><button class="btn" data-d="copy">Copy the list</button><button class="btn" data-d="reset">Start again</button>`:''}<button class="btn" data-d="close">Close</button></div>`;
  if(!d.open)d.showModal();if(saved){const u=d.querySelector('.url');u.onfocus=()=>u.select()}}
-$('#dlg').addEventListener('click',async e=>{const k=e.target.dataset.d,d=$('#dlg');if(e.target===d||k==='close')d.close();
+$('#dlg').addEventListener('click',async e=>{const k=e.target.dataset.d,d=$('#dlg');if((e.target===d&&!d.querySelector('form'))||k==='close')d.close();
  if(k==='keep')keep();
  if(k==='link'){if(await put(location.href))e.target.textContent='Copied';else d.querySelector('.url').focus()}
  if(k==='copy'&&await put('Changes to the CITIX MENA website plan\n\n'+changes().map(x=>'- '+x).join('\n')))e.target.textContent='Copied';
@@ -525,7 +547,7 @@ let tt;function toast(m,plain){const t=$('#toast');t.innerHTML=`<span>${esc(m)}<
 app.addEventListener('click',e=>{if(wasDrag){wasDrag=false;return}
  const a=e.target.closest('[data-act]');
  if(a){const id=a.dataset.id;({map:()=>go(null),site:()=>shown||go('home'),edit:()=>{mode='edit';render()},view:()=>{mode='view';noteOpen=null;render()},undo:()=>step(undo,redo),redo:()=>step(redo,undo),share:()=>share(),keep,
-  pagemenu:()=>pageMenu(a,id),blockmenu:()=>blockMenu(a,id),addblock:()=>addBlock(a,id),addpage:()=>addPage(id),addmenu:()=>addPage(null),
+  pagemenu:()=>pageMenu(a,id),blockmenu:()=>blockMenu(a,id),addblock:()=>addBlock(a,id),addpage:()=>addPage(id),addmenu:()=>addPage(null),custom:()=>{const l=blockAt(id).b.links[+a.dataset.j];toast(l.idea||'This button has no page yet.',true)},
   unlink:()=>commit(()=>blockAt(id).b.links.splice(+a.dataset.j,1),'Removed the button'),
   nav:()=>{const m=S.menu.find(x=>x.id===id);if(m.page)go(id);else{const on=a.parentElement.classList.contains('show');app.querySelectorAll('.nav.show').forEach(x=>x.classList.remove('show'));a.parentElement.classList.toggle('show',!on)}}}[a.dataset.act])();return}
  if(e.target.closest('[contenteditable=true]'))return;
