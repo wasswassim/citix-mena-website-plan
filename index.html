@@ -177,6 +177,16 @@ dialog li{margin:3px 0}
 .toast{position:fixed;left:50%;bottom:24px;z-index:80;transform:translate(-50%,20px);opacity:0;visibility:hidden;background:var(--ink);color:var(--bg);border-radius:10px;padding:10px 16px;display:flex;gap:16px;transition:.25s var(--ease);max-width:calc(100vw - 32px)}
 .toast.on{opacity:1;visibility:visible;transform:translate(-50%,0)}
 .toast button{text-decoration:underline;font-weight:700}
+/* guide: one small card at a time, beside the part it explains */
+#tour{position:fixed;inset:0;width:100%;height:100%;max-width:none;max-height:none;margin:0;padding:0;border:0;border-radius:0;background:none;box-shadow:none;overflow:hidden}
+#tour::backdrop{background:none}
+.spot{position:absolute;border-radius:10px;box-shadow:0 0 0 2px var(--hi),0 0 0 200vmax rgba(0,0,0,.72);transition:.25s var(--ease)}
+.tip{position:absolute;width:min(340px,calc(100vw - 24px));padding:18px;background:var(--panel);border:1px solid #5a5a5a;border-radius:14px;box-shadow:0 20px 60px #000;transition:left .25s var(--ease),top .25s var(--ease)}
+.tip small{color:var(--mute);font-size:12px}
+.tip h2{font-size:17px;margin-top:2px}
+.tip p{color:var(--mute);margin-top:6px}
+.tip .acts{margin-top:16px}
+.tip [data-t=skip]{margin-right:auto;color:var(--mute);text-decoration:underline;text-underline-offset:3px}
 @media(max-width:900px){.home{width:150px;margin:0 0 0 7px}.stem{margin:0 0 0 82px}.work{grid-template-columns:minmax(0,1fr)}.side{display:none}}
 @media(max-width:640px){.grip{top:auto;bottom:22px;margin:0}.bar{padding:8px 12px}.bar strong{width:100%}.seg button{padding:5px 10px}.btn{padding:6px 10px}.main{padding:16px 10px 90px}.blocks{padding:12px;gap:12px}.block,.block.half{grid-column:1/-1;flex-direction:column-reverse;justify-content:flex-end}.txt{align-self:stretch;padding:16px 20px}.art,.half .art{flex:none;border-left:0;border-bottom:1.5px solid var(--stroke);border-radius:3px 3px 0 0}.nav:nth-child(-n+4) .drop{left:0;right:auto}.ins{opacity:1}}
 /* touch: boxes on the map move by their handle, like the blocks, so the rest of the box scrolls and opens */
@@ -188,6 +198,7 @@ dialog li{margin:3px 0}
 <body>
 <div id="app"></div>
 <dialog id="dlg" aria-labelledby="dlgt"></dialog>
+<dialog id="tour" aria-labelledby="tourt" aria-describedby="tourp"><div class="spot"></div><div class="tip"><div aria-live="polite"><small></small><h2 id="tourt"></h2><p id="tourp"></p></div><div class="acts"><button data-t="skip">Skip the guide</button><button class="btn" data-t="back">Back</button><button class="btn dark" data-t="next"></button></div></div></dialog>
 <div class="toast" id="toast" role="status"></div>
 <script>
 (()=>{
@@ -379,7 +390,7 @@ const E=(on,field,id,ph)=>on?`contenteditable="true" spellcheck="false" role="te
 const topbar=cur=>{const n=changes().length;return `<header class="bar"><strong>CITIX MENA website plan</strong>
  <div class="seg" role="group" aria-label="View"><button data-act="map" aria-pressed="${!cur}">All pages</button><button data-act="site" aria-pressed="${!!cur}">Website</button></div>
  <div class="seg" role="group" aria-label="Mode"><button data-act="edit" aria-pressed="${mode==='edit'}">Edit</button><button data-act="view" aria-pressed="${mode==='view'}">Preview</button></div>
- <button class="btn" data-act="undo" ${undo.length?'':'disabled'}>Undo</button><button class="btn" data-act="redo" ${redo.length?'':'disabled'}>Redo</button>
+ <button class="btn" data-act="guide">Guide</button><button class="btn" data-act="undo" ${undo.length?'':'disabled'}>Undo</button><button class="btn" data-act="redo" ${redo.length?'':'disabled'}>Redo</button>
  <button class="btn" data-act="share">${n?plural(n,'change'):'My changes'}</button><button class="btn dark" data-act="keep" ${n||dirty()?'':'disabled'}>${dirty()?'Save':tok?'Copy link':'Save'}</button></header>`};
 const box=(p,drag)=>`<div class="box open ${p.soon?'soon':''}" ${drag?`data-item="${p.id}" data-kind="page" data-drag`:''} data-open="${p.id}" role="link" tabindex="0"><b>${esc(p.title||'Untitled')}</b><small>${p.soon?'Coming soon':plural(p.blocks.length,'block')}${p.note?' · note':''}</small>${p.idea?`<small class="about">${esc(p.idea)}</small>`:''}<div class="strips">${p.blocks.map(()=>'<i></i>').join('')}</div>${mode==='edit'&&p.id!=='home'?grip(p.title)+dots('pagemenu',p.id,p.title):''}</div>`;
 const grip=t=>`<button class="grip" data-grip aria-label="Drag ${esc(t)}" tabindex="-1">⠿</button>`;
@@ -565,10 +576,43 @@ $('#dlg').addEventListener('click',async e=>{const k=e.target.dataset.d,d=$('#dl
  if(k==='reset'){d.close();commit(()=>S=copy(BASES[4]),'Back to the original plan')}});
 let tt;function toast(m,plain){const t=$('#toast');t.innerHTML=`<span>${esc(m)}</span>${plain?'':'<button>Undo</button>'}`;if(!plain)t.lastChild.onclick=()=>{t.classList.remove('on');step(undo,redo)};t.classList.add('on');clearTimeout(tt);tt=setTimeout(()=>t.classList.remove('on'),6000)}
 
+/* ---------- guide: opens on the first visit, then from its button; it never changes the plan ---------- */
+const TOUR='citix-plan-tour',touch=()=>matchMedia('(any-pointer:coarse)').matches;
+const STEPS=[
+ {t:'Welcome to the website plan',p:()=>'Here you can see every page of the new website and change it as you like. This guide takes one minute.'},
+ {at:'.home .box',t:'Open a page',p:()=>`Each box is a page. ${touch()?'Tap':'Click'} one to see its blocks from top to bottom.`},
+ {at:'.cols .kids .box',t:'Move a page',p:()=>`${touch()?'Drag a page by the dots on its left':'Drag a page'} to change its order or put it under another menu title.`},
+ {at:'.cols .kids .dots',t:'More options',p:()=>'The ⋯ button lets you rename a page, mark it as coming soon or remove it.'},
+ {at:'.cols .plus',t:'Add a page',p:()=>'Is a page missing? Add it here with a name and a short description.'},
+ {on:'home',at:'.block',t:'Change the blocks',p:()=>`Inside a page, ${touch()?'drag a block by its dots':'drag a block'} to move it. ${touch()?'Tap':'Click'} its text to rewrite it. Its ⋯ button lets you add a note, add a button or remove the block.`},
+ {on:'home',at:'.endadd',t:'Add a block',p:()=>'Choose a type of block, or “Other” to describe your own idea.'},
+ {on:'home',at:'.bar .seg:nth-of-type(2)',t:'See it like a visitor',p:()=>'Preview hides the editing tools, so you can try the menu and the buttons. Edit brings the tools back.'},
+ {on:'home',at:'.bar [data-act=undo]',t:'Try things freely',p:()=>'Undo takes back your last change, so nothing can break.'},
+ {on:'home',at:'.bar [data-act=keep]',t:'Save and send',p:()=>'When you finish, press Save. You get a link with all your changes in it: send that link back to us. To see this guide again, press Guide.'}];
+let tour=null;
+function guide(){tour={i:0,from:route(),mode};mode='edit';$('#tour').showModal();stage();follow()}
+function follow(){if(tour){beside();requestAnimationFrame(follow)}}
+function stage(){const d=$('#tour'),{i}=tour,s=STEPS[i],last=i===STEPS.length-1,to=s.on||null;
+ if(!i||route()!==to){noteOpen=null;history.replaceState(null,'',path(to));render();scrollTo(0,0)}
+ d.querySelector('small').textContent=`${i+1} of ${STEPS.length}`;$('#tourt').textContent=s.t;$('#tourp').textContent=s.p();
+ const b=k=>d.querySelector(`[data-t=${k}]`);b('skip').hidden=last;b('back').hidden=!i;b('next').textContent=last?'Start':i?'Next':'Show me';b('next').focus();
+ const el=s.at&&$(s.at);if(el&&!el.closest('.bar'))el.scrollIntoView({block:'center',inline:'center'});beside()}
+/* the card stays beside its part, also while the page scrolls or the window changes size */
+function beside(){
+ const at=STEPS[tour.i].at,el=at&&$(at),[spot,tip]=$('#tour').children,w=tip.offsetWidth,h=tip.offsetHeight,W=$('#tour').clientWidth,H=innerHeight,put=(e,o)=>{for(const k in o)e.style[k]=Math.round(o[k])+'px'};
+ if(!el){put(spot,{left:W/2,top:H/2,width:0,height:0});put(tip,{left:(W-w)/2,top:(H-h)/2});return}
+ const q=el.getBoundingClientRect(),low=q.bottom+18,high=q.top-18-h;
+ put(spot,{left:q.left-6,top:q.top-6,width:q.width+12,height:q.height+12});
+ put(tip,{left:Math.max(12,Math.min(q.left+q.width/2-w/2,W-w-12)),top:low+h<=H-12?low:high>=12?high:H-h-12})}
+$('#tour').addEventListener('click',e=>{const k=e.target.dataset.t;if(k==='skip'||(k==='next'&&tour.i===STEPS.length-1))endGuide();else if(k){tour.i+=k==='next'?1:-1;stage()}});
+function endGuide(){if(!tour)return;const{from}=tour;mode=tour.mode;tour=null;$('#tour').close();try{localStorage.setItem(TOUR,'1')}catch(e){}history.replaceState(null,'',path(from));render();scrollTo(0,0)}
+/* Escape closes the guide too */
+$('#tour').addEventListener('close',e=>{if(!e.target.open)endGuide()});
+
 /* ---------- clicks, keys, typing ---------- */
 app.addEventListener('click',e=>{if(wasDrag){wasDrag=false;return}
  const a=e.target.closest('[data-act]');
- if(a){const id=a.dataset.id;({map:()=>go(null),site:()=>shown||go('home'),edit:()=>{mode='edit';render()},view:()=>{mode='view';noteOpen=null;render()},undo:()=>step(undo,redo),redo:()=>step(redo,undo),share:()=>share(),keep,
+ if(a){const id=a.dataset.id;({map:()=>go(null),site:()=>shown||go('home'),edit:()=>{mode='edit';render()},view:()=>{mode='view';noteOpen=null;render()},undo:()=>step(undo,redo),redo:()=>step(redo,undo),share:()=>share(),keep,guide,
   pagemenu:()=>pageMenu(a,id),blockmenu:()=>blockMenu(a,id),addblock:()=>addBlock(a,id),addpage:()=>addPage(id),addmenu:()=>addPage(null),custom:()=>{const l=blockAt(id).b.links[+a.dataset.j];toast(l.idea||'This button has no page yet.',true)},
   unlink:()=>commit(()=>blockAt(id).b.links.splice(+a.dataset.j,1),'Removed the button'),
   nav:()=>{const m=S.menu.find(x=>x.id===id);if(m.page)go(id);else{const on=a.parentElement.classList.contains('show');app.querySelectorAll('.nav.show').forEach(x=>x.classList.remove('show'));a.parentElement.classList.toggle('show',!on)}}}[a.dataset.act])();return}
@@ -579,7 +623,7 @@ document.addEventListener('pointerdown',e=>{if(pop&&!pop.contains(e.target)&&!e.
 document.addEventListener('keydown',e=>{const t=e.target;
  if(t.isContentEditable){if(e.key==='Enter'){e.preventDefault();t.blur()}if(e.key==='Escape'){const x=node(t.dataset.of)||(blockAt(t.dataset.of)||{}).b;t.textContent=x[t.dataset.field];t.blur()}return}
  if(e.key==='Escape'){if(drag&&drag.on)drop({type:'cancel'});else if(pop){closePop();if(popBtn.isConnected)popBtn.focus()}return}
- if((e.ctrlKey||e.metaKey)&&!$('#dlg').open){const k=e.key.toLowerCase();if(k==='z'){e.preventDefault();e.shiftKey?step(redo,undo):step(undo,redo)}if(k==='y'){e.preventDefault();step(redo,undo)}}
+ if((e.ctrlKey||e.metaKey)&&!$('dialog[open]')){const k=e.key.toLowerCase();if(k==='z'){e.preventDefault();e.shiftKey?step(redo,undo):step(undo,redo)}if(k==='y'){e.preventDefault();step(redo,undo)}}
  if(e.key==='Enter'&&t.matches('.box[data-open]'))go(t.dataset.open)});
 app.addEventListener('paste',e=>{if(!e.target.closest('[contenteditable]'))return;e.preventDefault();document.execCommand('insertText',false,e.clipboardData.getData('text/plain').replace(/\s+/g,' '))});
 app.addEventListener('focusout',e=>{const t=e.target,f=t.dataset&&t.dataset.field;if(!f||!t.isConnected)return;
@@ -590,7 +634,7 @@ app.addEventListener('focusout',e=>{const t=e.target,f=t.dataset&&t.dataset.fiel
  if(v===x[f]||(f==='title'&&!v)){t.textContent=x[f];if(closing&&!v||t.closest('.box'))paint();return}
  undo.push(JSON.stringify(S));redo=[];x[f]=v;save();paint()});
 addEventListener('hashchange',async()=>{const u=urlTok();if(u&&u!==tok){undo=[];redo=[];await open();shown=undefined;app.replaceChildren()}show()});
-open().then(show);
+open().then(show).then(()=>{let seen;try{seen=localStorage.getItem(TOUR)}catch(e){}if(!seen)guide()});
 })();
 </script>
 </body>
