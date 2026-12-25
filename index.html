@@ -198,7 +198,8 @@ const B=(title,idea,kind,links=[],half=false)=>({id:'b'+(++seq),title,idea,kind,
 const P=(id,title,blocks,soon=false)=>({id,title,page:true,blocks,soon,note:'',kids:[]});
 const G=(id,title,kids)=>({id,title,page:false,blocks:[],soon:false,note:'',kids});
 const soon=()=>[B('Coming soon','The page opens when this network is active','text')];
-const make=()=>{seq=0;return{
+/* the plan as first shared: links saved before 25 December 2026 store their differences from it, so it never changes */
+const first=()=>{seq=0;return{
  home:P('home','Homepage',[
   B('Opening video','Three short videos: Tom facing a busy road, Jerry on a walkway, a giant screen on a building','video'),
   B('Client logos','Which brands work with us','logos'),
@@ -283,6 +284,15 @@ const make=()=>{seq=0;return{
    B('Contact form','A short form that asks whether the visitor is an advertiser, a landowner or a future partner','form'),
    B('Phone, email and address','How to reach the team directly','text')])]
 }};
+/* the plan as it is now, after the second check of the review */
+const current=()=>{const s=first(),all=[s.home,...s.menu.flatMap(m=>[m,...m.kids])],at=(id,t)=>{const l=all.find(x=>x.id===id).blocks;return[l,l.findIndex(b=>b.title===t)]};
+ const add=(id,before,b)=>{const[l,i]=at(id,before);l.splice(i,0,b)},set=(id,t,o)=>{const[l,i]=at(id,t);Object.assign(l[i],o)};
+ add('home','Contact',B('Be seen where the city moves','What a brand gains on our screens, with real photos','photos'));
+ add('tom','Contact',B('From brief to street','The steps of a campaign, from the first brief to the screen','steps'));
+ set('tom','Smart widgets',{idea:'What a widget is, with a few examples. The full gallery is on the Platform page.'});
+ add('platform','How we run the network',B('Widget gallery','Every widget our smartboards can show','cards'));
+ const[l,i]=at('news','Filter by city');l.splice(i,1);
+ return{...s,v:2}};
 const KINDS={text:'Text',video:'Video',photos:'Photos',cards:'Cards',map:'Map',numbers:'Numbers',steps:'Steps',list:'List',logos:'Logos',team:'Team',compare:'Comparison',screen:'Smartboard',size:'Size',formats:'Ad formats',building:'Building screen',phone:'Phone',form:'Form',contact:'Contact',other:'Other'};
 
 /* ---------- simple drawings ---------- */
@@ -315,8 +325,9 @@ const art=k=>`<figure class="art" aria-hidden="true"><svg viewBox="0 0 200 90">$
 /* ---------- state ---------- */
 const $=s=>document.querySelector(s), app=$('#app'), copy=o=>JSON.parse(JSON.stringify(o));
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-const BASE=make(), KEY='citix-plan';
-let S=copy(BASE), undo=[], redo=[], mode='edit', tok='', kept=JSON.stringify(BASE);
+const BASES={1:first(),2:current()}, KEY='citix-plan';
+const baseOf=s=>BASES[s.v||1];
+let S=copy(BASES[2]), undo=[], redo=[], mode='edit', tok='', kept=JSON.stringify(S);
 const uid=p=>p+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
 /* work in progress stays in this browser; tok is the last saved link */
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify({tok,kept,state:S}))}catch(e){}};
@@ -332,24 +343,24 @@ function step(from,to){if(!from.length)return;to.push(JSON.stringify(S));S=JSON.
 
 /* ---------- saved links: only what differs from the original goes in the address ---------- */
 const same=(x,y)=>JSON.stringify(x)===JSON.stringify(y);
-const baseNodes=new Map([BASE.home,...BASE.menu.flatMap(m=>[m,...m.kids])].map(n=>[n.id,n]));
-const baseBlocks=new Map([...baseNodes.values()].flatMap(n=>n.blocks.map(b=>[b.id,b])));
-const pack=n=>same(n,baseNodes.get(n.id))?n.id:{...n,blocks:n.blocks.map(b=>same(b,baseBlocks.get(b.id))?b.id:b),kids:n.kids.map(pack)};
-function unpack(j){const seen=new Set(),str=(v,n)=>String(v==null?'':v).slice(0,n),id=v=>{if(!/^[\w-]{1,40}$/.test(v)||seen.has(v))throw Error('id');seen.add(v);return v};
+const partsOf=b=>{const nodes=new Map([b.home,...b.menu.flatMap(m=>[m,...m.kids])].map(n=>[n.id,n]));return[nodes,new Map([...nodes.values()].flatMap(n=>n.blocks.map(b=>[b.id,b])))]};
+function pack(s){const[nodes,blocks]=partsOf(baseOf(s)),N=n=>same(n,nodes.get(n.id))?n.id:{...n,blocks:n.blocks.map(b=>same(b,blocks.get(b.id))?b.id:b),kids:n.kids.map(N)};return{h:N(s.home),m:s.menu.map(N)}}
+function unpack(j,v){const [baseNodes,baseBlocks]=partsOf(BASES[v]),seen=new Set(),str=(v,n)=>String(v==null?'':v).slice(0,n),id=v=>{if(!/^[\w-]{1,40}$/.test(v)||seen.has(v))throw Error('id');seen.add(v);return v};
  const B2=b=>{const o=typeof b==='string'?baseBlocks.get(b):b;return{id:id(o.id),title:str(o.title,200),idea:str(o.idea,2000),kind:Object.hasOwn(KINDS,o.kind)?o.kind:'text',links:o.links.slice(0,40).map(l=>l.label?{to:str(l.to,40),label:str(l.label,100),...('idea'in l?{idea:str(l.idea,2000)}:{})}:{to:str(l.to,40)}),half:!!o.half,note:str(o.note,4000)}};
  const N=(n,deep)=>{const o=typeof n==='string'?baseNodes.get(n):n;return{id:id(o.id),title:str(o.title,200),page:!!o.page,blocks:o.blocks.map(B2),soon:!!o.soon,note:str(o.note,4000),kids:deep?o.kids.map(k=>N(k)):[],...('idea'in o?{idea:str(o.idea,2000)}:{})}};
- return{home:N(j.h),menu:j.m.map(m=>N(m,true))}}
+ return{home:N(j.h),menu:j.m.map(m=>N(m,true)),...(v>1?{v}:{})}}
 const pipe=async(u,T)=>new Uint8Array(await new Response(new Blob([u]).stream().pipeThrough(T)).arrayBuffer());
-async function encode(s){let u=new TextEncoder().encode(JSON.stringify({h:pack(s.home),m:s.menu.map(pack)})),v='0';
- if(window.CompressionStream){u=await pipe(u,new CompressionStream('deflate-raw'));v='1'}
+/* first character of a link: 0 or 1 for the first plan, 2 or 3 for the current one; odd means compressed */
+async function encode(s){let u=new TextEncoder().encode(JSON.stringify(pack(s))),v=s.v===2?2:0;
+ if(window.CompressionStream){u=await pipe(u,new CompressionStream('deflate-raw'));v++}
  let c='';u.forEach(x=>c+=String.fromCharCode(x));return v+btoa(c).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'')}
 async function decode(k){let u=Uint8Array.from(atob(k.slice(1).replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0));
- if(k[0]==='1')u=await pipe(u,new DecompressionStream('deflate-raw'));return unpack(JSON.parse(new TextDecoder().decode(u)))}
+ if(+k[0]%2)u=await pipe(u,new DecompressionStream('deflate-raw'));return unpack(JSON.parse(new TextDecoder().decode(u)),+k[0]>1?2:1)}
 const urlTok=()=>(location.hash.match(/[?&]s=([\w-]+)/)||[])[1]||'';
 const path=id=>(id?'#/page/'+id:'#/map')+(tok?'?s='+tok:'');
 async function open(){const u=urlTok();let mine=null;try{mine=JSON.parse(localStorage.getItem(KEY))}catch(e){}
- if(mine&&mine.state&&(!u||u===mine.tok)){S=mine.state;tok=mine.tok||'';kept=mine.kept;if(tok&&!u)history.replaceState(null,'',path(route()));return}
- if(u)try{S=await decode(u);tok=u;kept=JSON.stringify(S)}catch(e){S=copy(BASE);tok='';kept=JSON.stringify(BASE);history.replaceState(null,'','#/map');toast('This link is incomplete, so the original plan is shown.',true)}}
+ if(mine&&mine.state&&(u?u===mine.tok:mine.tok||!same(mine.state,BASES[1]))){S=mine.state;tok=mine.tok||'';kept=mine.kept;if(tok&&!u)history.replaceState(null,'',path(route()));return}
+ if(u)try{S=await decode(u);tok=u;kept=JSON.stringify(S)}catch(e){S=copy(BASES[2]);tok='';kept=JSON.stringify(S);history.replaceState(null,'','#/map');toast('This link is incomplete, so the original plan is shown.',true)}}
 async function keep(){const had=tok;if(dirty()||!tok)tok=await encode(S);kept=JSON.stringify(S);save();history.replaceState(null,'',path(route()));render();
  const copied=await put(location.href);share(true,copied);if(had!==tok)shown=route()}
 async function put(text){try{await navigator.clipboard.writeText(text);return true}catch(e){const a=document.createElement('textarea'),d=$('#dlg');a.value=text;(d.open?d:document.body).append(a);a.select();let ok=false;try{ok=document.execCommand('copy')}catch(_){}a.remove();return ok}}
@@ -505,7 +516,7 @@ function addPage(m){const at=m&&S.menu.find(x=>x.id===m);
 const addButton=b=>ask({title:'Your own button',hint:`It is added to the block “${esc(b.title)}”.`,name:'Text on the button',max:100,eg:'For example: Download the brochure',about:'What happens when it is clicked',egAbout:'Where it leads, or what it opens'},(label,idea)=>commit(()=>b.links.push({to:'',label,idea})));
 
 /* ---------- list of changes against the brief ---------- */
-function changes(){const out=[],A=pages(BASE),N=pages(),a=new Map(A.map(x=>[x.p.id,x])),n=new Map(N.map(x=>[x.p.id,x]));
+function changes(){const BASE=baseOf(S),out=[],A=pages(BASE),N=pages(),a=new Map(A.map(x=>[x.p.id,x])),n=new Map(N.map(x=>[x.p.id,x]));
  const nm=x=>`“${x.title||'Untitled'}”`,upName=(u,s)=>u==='menu'?'the main menu':nm(s.menu.find(m=>m.id===u));
  const moved=(o,w)=>{const c=o.filter(x=>w.includes(x)),d=w.filter(x=>o.includes(x));return c.join()!==d.join()};
  const ids=l=>l.map(x=>x.id),order=l=>l.map(x=>x.title||'Untitled').join(', ');
@@ -544,7 +555,7 @@ $('#dlg').addEventListener('click',async e=>{const k=e.target.dataset.d,d=$('#dl
  if(k==='keep')keep();
  if(k==='link'){if(await put(location.href))e.target.textContent='Copied';else d.querySelector('.url').focus()}
  if(k==='copy'&&await put('Changes to the CITIX MENA website plan\n\n'+changes().map(x=>'- '+x).join('\n')))e.target.textContent='Copied';
- if(k==='reset'){d.close();commit(()=>S=copy(BASE),'Back to the original plan')}});
+ if(k==='reset'){d.close();commit(()=>S=copy(BASES[2]),'Back to the original plan')}});
 let tt;function toast(m,plain){const t=$('#toast');t.innerHTML=`<span>${esc(m)}</span>${plain?'':'<button>Undo</button>'}`;if(!plain)t.lastChild.onclick=()=>{t.classList.remove('on');step(undo,redo)};t.classList.add('on');clearTimeout(tt);tt=setTimeout(()=>t.classList.remove('on'),6000)}
 
 /* ---------- clicks, keys, typing ---------- */
